@@ -8,20 +8,28 @@ The browser playground makes a short markup and stylesheet experiment easy to pr
 
 The preview builder creates a rendered document from supplied HTML and CSS. The report counts markup elements, duplicate IDs and style blocks. The static audit checks a limited class of missing image alternative text and duplicate-ID warnings.
 
-```mermaid
-flowchart TD
-    A["HTML and CSS editor text"]
-    B["Build sandboxed preview document"]
-    C["Inspect markup accessibility rules"]
-    D["Preview and diagnostics report"]
-    A --> B
-    A --> C
-    B --> D
-    C --> D
-    D --> E["Inspect or export JSON"]
-```
+### Preview and markup accessibility audit
 
-The two branches use the same input. `accessibility_audit.js` contributes its own findings to the report assembled by `markup_report.js`, so the results can be inspected side by side.
+The preview builder renders the editor contents while the static audit independently inspects tags for a few accessibility and identity issues.
+
+```mermaid
+flowchart LR
+    A["Editor HTML"] --> B["Construct preview document"]
+    C["Editor CSS"] --> B
+    B --> D["Render sandboxed browser preview"]
+    A --> E["Extract opening tag patterns"]
+    E --> F{"Image lacks alt attribute?"}
+    F -->|Yes| G["Record image-alt warning"]
+    F -->|No| H["Continue scan"]
+    E --> I["Count ID attribute occurrences"]
+    I --> J{"ID count greater than one?"}
+    J -->|Yes| K["Record duplicate-ID warning"]
+    J -->|No| L["No ID warning"]
+    G --> M["Static markup diagnostics"]
+    H --> M
+    K --> M
+    L --> M
+```
 
 ## Getting started
 
