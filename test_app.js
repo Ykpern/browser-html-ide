@@ -1,0 +1,1 @@
+const a=require('node:assert/strict');const {documentSource}=require('./app');a.ok(documentSource('<p>Hi</p>','p{color:red}').includes('<p>Hi</p>'));a.ok(!documentSource('','</style><script>').includes('</style><script>'));console.log('Preview tests passed');
