@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict");
+const {analyze}=require("./markup_report.js");
+const fixture=require("./examples/scenario.json");
+const result=analyze(fixture);
+assert.equal(result.elementCount,4);
+assert.deepEqual(result.duplicateIds,["a"]);
+assert.equal(result.warnings.length,2);
+assert.doesNotThrow(()=>JSON.stringify(result));
+assert.deepEqual(analyze(fixture),result);
+console.log("Advanced workflow tests passed");

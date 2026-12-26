@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict");
+const {inspect} = require("./accessibility_audit.js");
+const {analyze} = require("./markup_report.js");
+const data = require("./examples/scenario.json");
+const snapshot = JSON.stringify(data);
+const result = inspect(data);
+assert.ok(result.warnings.some(x=>x.rule==="image-alt")); assert.ok(result.warnings.some(x=>x.rule==="duplicate-id"));
+assert.deepEqual(analyze(data).engineeringAnalysis, result);
+assert.equal(JSON.stringify(data), snapshot);
+assert.doesNotThrow(() => JSON.stringify(result));
+console.log("Engineering analysis verified");
