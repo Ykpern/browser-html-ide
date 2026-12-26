@@ -1,0 +1,4 @@
+{
+  "html": "<main><img src='x'><p id='a'>Hi</p><p id='a'>Again</p></main>",
+  "css": "p{color:red}"
+}

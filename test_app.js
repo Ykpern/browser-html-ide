@@ -1,1 +1,9 @@
-const a=require('node:assert/strict');const {documentSource}=require('./app');a.ok(documentSource('<p>Hi</p>','p{color:red}').includes('<p>Hi</p>'));a.ok(!documentSource('','</style><script>').includes('</style><script>'));console.log('Preview tests passed');
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { documentSource } = require("./app.js");
+const result = documentSource("<p>Hi</p>", "p{color:red}");
+assert.ok(result.includes("<p>Hi</p>"));
+assert.ok(result.includes("<style>p{color:red}</style>"));
+assert.ok(!documentSource("", "</style><script>").includes("</style><script>"));
+assert.match(fs.readFileSync("index.html","utf8"), /<iframe[^>]*\bsandbox\b/);
+console.log("Preview model tests passed");
