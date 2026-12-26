@@ -1,76 +1,125 @@
 # Browser HTML IDE
 
-A browser HTML/CSS editor with a sandboxed live preview and local drafts.
+[![Tests](https://github.com/Ykpern/browser-html-ide/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/browser-html-ide/actions/workflows/tests.yml)
 
-## Overview
+The browser playground makes a short markup and stylesheet experiment easy to preview and inspect. It includes simple static quality checks alongside the visual preview.
 
-The preview uses an iframe sandbox with scripts disabled. It is a lightweight HTML/CSS playground, not a general-purpose runtime.
+## How it works
 
-## Architecture
+The preview builder creates a rendered document from supplied HTML and CSS. The report counts markup elements, duplicate IDs and style blocks. The static audit checks a limited class of missing image alternative text and duplicate-ID warnings.
 
-The frontend consists of semantic HTML, responsive CSS, and a JavaScript model. Pure state-management or validation functions are exported for automated tests. Browser event handlers interact directly with the rendered interface.
+```mermaid
+flowchart TD
+    A["HTML and CSS editor text"]
+    B["Build sandboxed preview document"]
+    C["Inspect markup accessibility rules"]
+    D["Preview and diagnostics report"]
+    A --> B
+    A --> C
+    B --> D
+    C --> D
+    D --> E["Inspect or export JSON"]
+```
+
+The two branches use the same input. `accessibility_audit.js` contributes its own findings to the report assembled by `markup_report.js`, so the results can be inspected side by side.
 
 ## Getting started
 
-From the repository root:
+**Requirements:** Node.js 22 and a modern browser. The repository has no third-party package installation step.
 
 ```sh
-python -m http.server 8000 --bind 127.0.0.1
+git clone https://github.com/Ykpern/browser-html-ide.git
+cd browser-html-ide
 ```
 
-Open http://127.0.0.1:8000 in a modern browser. The app does not require npm dependencies.
+Start the local preview server:
 
-## Project layout
+```sh
+node preview_server.js 8000
+```
 
-| File | Purpose |
-|---|---|
-| index.html | Application layout |
-| style.css | Responsive styling |
-| preview_builder.js | Core logic and interface handlers |
-| test_preview_builder.js | Automated model tests |
+Visit <http://127.0.0.1:8000>. Use the application controls or sample data as appropriate, select **Generate report** in the reporting panel and export the report as JSON. Generate a second report to inspect field-level changes.
 
-## Testing
+The reporting function can also run directly against the fixture without a browser:
+
+```sh
+node -e "const {analyze}=require('./markup_report.js'); console.log(JSON.stringify(analyze(require('./examples/scenario.json')),null,2))"
+```
+
+## Input and sample results
+
+`html` contains markup and `css` contains stylesheet text for the local preview.
+
+| Field | Shape in the fixture |
+| --- | --- |
+| `html` | string |
+| `css` | string |
+
+The shipped input in `examples/scenario.json` is reproduced below.
+
+```json
+{
+  "html": "<main><img src='x'><p id='a'>Hi</p><p id='a'>Again</p></main>",
+  "css": "p{color:red}"
+}
+```
+
+### What to look for in the report
+
+The values below come from an actual local run of the shipped fixture. Arrays and long objects are summarized where necessary; the full command output contains every field. Timings, random IDs or platform-dependent measurements can vary.
+
+| Result field | Meaning | Sample result |
+| --- | --- | --- |
+| `elementCount` | Detected markup elements | `4` |
+| `duplicateIds` | Duplicate IDs in core report | `["a"]` |
+| `engineeringAnalysis.warnings` | Static audit warning records | `[{"rule": "image-alt", "element": "img"}, {"rule": "duplicate-id", "id": "a", "count": 2}]` |
+
+The `engineeringAnalysis` section comes from `accessibility_audit.js`. It uses the assumptions described in the implementation notes above.
+
+### Experiment
+
+Provide an image without alt text and duplicate element IDs; compare the diagnostics before and after fixing them.
+
+## Repository map
+
+| File or directory | Responsibility |
+| --- | --- |
+| [`preview_builder.js`](preview_builder.js) | Build sandboxed preview document. |
+| [`markup_report.js`](markup_report.js) | Parse the current scenario and assemble the primary and independent reports. |
+| [`accessibility_audit.js`](accessibility_audit.js) | Inspect markup accessibility rules. |
+| [`examples/scenario.json`](examples/scenario.json) | Reproducible input used by the report and tests. |
+| `index.html` / `style.css` | Browser interface and responsive styling. |
+| `report_history.js` | Bounded in-memory report snapshots and field-level diff. |
+| `preview_server.js` | Loopback preview with a static asset allowlist and health endpoint. |
+| `test_*` | Standalone core tests plus scenario, analysis and integration verification. |
+| `.github/workflows/tests.yml` | CI commands for the repository. |
+
+## Preview and report history
+
+The preview server binds to loopback and serves a fixed set of application files. `GET /api/health` provides a simple local health response. The application runs in the browser, where the reporter keeps a bounded history of up to ten snapshots in memory and computes added, removed or changed fields (including numeric deltas). The history is discarded on page reload.
+
+## Tests
+
+The scenario and `accessibility_audit.js` tests check sample-specific behavior, the merged report and preservation of the input. The report-controller test uses a minimal DOM adapter, while the preview-server test makes real loopback HTTP requests. Report-history tests verify snapshots and field differences.
+
+A regression check from [`test_accessibility_audit.js`](test_accessibility_audit.js) pins the following sample expectations (excerpt):
+
+```javascript
+assert.ok(result.warnings.some(x=>x.rule==="image-alt"));
+assert.ok(result.warnings.some(x=>x.rule==="duplicate-id"));
+```
+
+Run the same standalone test scripts configured in GitHub Actions:
 
 ```sh
 node test_preview_builder.js
+node test_markup_report.js
+node test_ui.js
+node test_accessibility_audit.js
+node test_preview_server.js
+node test_report_history.js
 ```
 
-The test suite validates the core domain logic independently of the browser. Browser interaction requires manual smoke testing.
+## Scope and trade-offs
 
-## Limitations and extensions
-
-The preview uses an iframe sandbox with scripts disabled. It is a lightweight HTML/CSS playground, not a general-purpose runtime. Potential extensions include improved accessibility, end-to-end browser tests and a production backend when relevant.
-
-## Advanced reporting dashboard
-
-Inspect HTML/CSS markup for element distribution, duplicate IDs and basic accessibility flags. The report does not execute user scripts.
-
-The additional report panel reads the application's current local state, processes it through an independent data analysis module, and offers an explicit JSON export. No external network requests are required by this feature.
-
-Run both test suites:
-
-    node test_preview_builder.js
-    node test_markup_report.js
-
-The advanced logic lives in markup_report.js, the reproducible input in examples/scenario.json, and the independent verification in test_markup_report.js.
-
-The browser-side reporting events can additionally be verified with node test_ui.js. This test exercises the report generation and export controls through a minimal DOM adapter; real browser/device compatibility still requires manual testing.
-
-## Domain-specific architecture
-
-**Static markup accessibility inventory and duplicate ID reporting.** The independent `accessibility_audit.js` analysis runs on the browser's current state and on the sample fixture, with results included under `engineeringAnalysis` in the reporting panel. No external services or dependencies are needed.
-
-| Module | Responsibility |
-|---|---|
-| `preview_builder.js` | Domain model and interactive application |
-| `markup_report.js` | JSON reporting and export orchestration |
-| `accessibility_audit.js` | Static markup accessibility inventory and duplicate ID reporting |
-| `test_preview_builder.js`, `test_markup_report.js` | Core and report checks |
-| `test_accessibility_audit.js` | Domain behavior, integration and input immutability |
-| `test_ui.js` | Browser report-controller verification |
-
-Run the new analysis suite with `node test_accessibility_audit.js`. The report panel exercises the same function directly in the browser.
-
-## Local preview and report comparisons
-
-Run `node preview_server.js 8000` and open http://127.0.0.1:8000. The loopback preview server serves an explicit asset allowlist and a health endpoint; it does not expose the repository directory. Report generation also maintains an in-memory, bounded history in `report_history.js`. Generate two reports to inspect added, removed and changed fields, including numerical deltas. The history is discarded on reload. `test_preview_server.js` exercises real HTTP requests and `test_report_history.js` verifies snapshot and diff behavior.
+Regex-based markup inspection is incomplete and is not an accessibility certification or full HTML validator. Untrusted markup should not be used as an isolated security test.
